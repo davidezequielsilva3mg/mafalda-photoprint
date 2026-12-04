@@ -47,6 +47,21 @@
   .tact { flex:1; height:16px; border:none; font-size:9px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .tact.dup { background:rgba(232,255,71,0.85); color:#111; }
   .tact.del { background:rgba(0,0,0,0.75); color:#fff; }
+  .tact.bgr { background:rgba(255,120,80,0.85); color:#fff; }
+
+  /* BG Remove modal */
+  #bgrModal { display:none; position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; }
+  #bgrModal.open { display:flex; }
+  #bgrBox { background:#1e1e1e; border:1px solid #3a3a3a; border-radius:12px; padding:20px; width:320px; display:flex; flex-direction:column; gap:12px; }
+  #bgrBox h3 { font-size:13px; color:var(--text); font-weight:700; }
+  #bgrPreviewWrap { display:flex; gap:10px; }
+  #bgrBefore, #bgrAfter { flex:1; aspect-ratio:1; border-radius:6px; object-fit:contain; background:#333; border:1px solid var(--border); }
+  #bgrBox label { font-size:11px; color:var(--muted); font-family:'Courier New',monospace; display:flex; justify-content:space-between; }
+  #bgrBox input[type=range] { width:100%; accent-color:var(--accent); }
+  .bgr-btns { display:flex; gap:8px; }
+  .bgr-btn { flex:1; padding:9px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; border:none; transition:opacity 0.1s; }
+  .bgr-btn.apply { background:var(--accent); color:#111; }
+  .bgr-btn.cancel { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
 
   .field-row { display:flex; gap:7px; margin-bottom:8px; align-items:center; }
   .field-row label { font-size:11px; color:var(--muted); min-width:54px; }
@@ -147,12 +162,29 @@
   .ptb-btn:hover { border-color:var(--accent); color:var(--accent); }
   .ptb-btn.reset { color:var(--muted); font-size:10px; }
   .ptb-divider { border:none; border-top:1px solid var(--border); margin:1px 0; }
+
+  /* ── VISTAS: Acomodo / DTF ── */
+  .view-switch { display:flex; gap:4px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:3px; }
+  .vbtn { padding:6px 12px; border:none; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+  .vbtn.active { background:var(--accent); color:#111; }
+  #dtfView { display:none; flex:1; min-height:0; background:#fff; }
+  #dtfView iframe { width:100%; height:100%; border:0; display:block; }
+  body.view-dtf .main { display:none; }
+  body.view-dtf #dtfView { display:block; height:calc(100vh - 50px); }
+  body.view-dtf .header-btns { display:none; }
+  .page-wrap.transp canvas { background-color:#fff; background-image:linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%),linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%); background-size:20px 20px; background-position:0 0,10px 10px; }
+  #ppToast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--accent); color:#111; padding:9px 16px; border-radius:8px; font-size:12px; font-weight:700; opacity:0; transition:opacity .2s; pointer-events:none; z-index:3000; }
+  #ppToast.show { opacity:1; }
 </style>
 </head>
 <body>
 
 <header>
   <div class="logo">Photo<span>Print</span></div>
+  <div class="view-switch">
+    <button class="vbtn active" id="vbtnLayout" onclick="showView('layout')">📐 Acomodo</button>
+    <button class="vbtn" id="vbtnDtf" onclick="showView('dtf')">✂️ Preparar DTF</button>
+  </div>
   <div class="tagline">Acomodo · Imprime · Listo</div>
   <div class="header-btns">
     <button class="hbtn save" onclick="saveProject()">💾 Guardar proyecto</button>
@@ -234,6 +266,10 @@
           <div class="toggle" id="fitModeToggle" onclick="toggleEl('fitModeToggle')"></div>
         </div>
         <div class="toggle-row"><label>Líneas de corte</label><div class="toggle on" id="cutLinesToggle" onclick="toggleEl('cutLinesToggle')"></div></div>
+        <div class="toggle-row">
+          <label style="display:flex;flex-direction:column;gap:1px">Fondo transparente (DTF)<span style="font-size:9px;color:var(--muted)">Sin blanco de hoja · exportá en PNG</span></label>
+          <div class="toggle" id="transpToggle" onclick="toggleEl('transpToggle')"></div>
+        </div>
       </div>
     </div>
 
@@ -316,7 +352,8 @@
 
     <button class="btn-generate" onclick="generateLayout()">⚡ Generar diseño</button>
     <button class="btn-secondary" onclick="printSheet()">🖨️ Imprimir</button>
-    <button class="btn-secondary" onclick="exportJPG()" style="border-color:#444;color:#aaa;margin-bottom:12px">💾 Exportar JPG 300 DPI</button>
+    <button class="btn-secondary" onclick="exportJPG()" style="border-color:#444;color:#aaa">💾 Exportar JPG 300 DPI</button>
+    <button class="btn-secondary" onclick="exportPNG()" style="border-color:#444;color:#aaa;margin-bottom:12px">🧊 Exportar PNG transparente (DTF)</button>
   </div>
 
   <!-- PREVIEW -->
@@ -338,6 +375,30 @@
         <p>Subí tus imágenes, configurá y presioná<br><em>Generar diseño</em></p>
       </div>
       <div id="pages-container" style="display:none; flex-direction:column; align-items:center; gap:24px; transform-origin:top center;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PREPARADOR DTF (se carga al abrir la pestaña) -->
+<div id="dtfView"></div>
+<div id="ppToast"></div>
+
+<!-- BACKGROUND REMOVAL MODAL -->
+<div id="bgrModal">
+  <div id="bgrBox">
+    <h3>✂️ Quitar fondo</h3>
+    <div style="font-size:11px;color:var(--muted)">Antes → Después</div>
+    <div id="bgrPreviewWrap">
+      <canvas id="bgrBefore"></canvas>
+      <canvas id="bgrAfter"></canvas>
+    </div>
+    <div>
+      <label>Tolerancia <span id="bgrTolVal">30</span></label>
+      <input type="range" id="bgrTolerance" min="1" max="120" value="30" oninput="bgrPreview()">
+    </div>
+    <div class="bgr-btns">
+      <button class="bgr-btn cancel" onclick="closeBgrModal()">Cancelar</button>
+      <button class="bgr-btn apply" onclick="applyBgr()">Aplicar</button>
     </div>
   </div>
 </div>
@@ -436,6 +497,7 @@ function renderThumbs() {
     d.className = 'thumb-item';
     d.innerHTML = `<img src="${item.src}">
       <div class="thumb-actions">
+        <button class="tact bgr" onclick="openBgrModal(${item.id},event)" title="Quitar fondo">✂</button>
         <button class="tact dup" onclick="duplicateImage(${item.id},event)" title="Duplicar">+</button>
         <button class="tact del" onclick="removeImage(${item.id},event)" title="Eliminar">✕</button>
       </div>`;
@@ -533,7 +595,7 @@ function getSheet(presetId,wId,hId,orientId) {
 }
 
 // ── DRAW WITH ADJUSTMENTS ──
-function applyImageToCanvas(ctx, imgItem, x, y, w, h, fitMode) {
+function applyImageToCanvas(ctx, imgItem, x, y, w, h, fitMode, transp) {
   const { img, offsetX=0, offsetY=0, rotation=0, zoom:iz=100, brightness=0, contrast=0 } = imgItem;
 
   // Create offscreen canvas for this cell with filters
@@ -553,7 +615,7 @@ function applyImageToCanvas(ctx, imgItem, x, y, w, h, fitMode) {
   if (fitMode) {
     const sc = Math.min(w/img.width, h/img.height) * zoomScale;
     const dw=img.width*sc, dh=img.height*sc;
-    octx.fillStyle='#ffffff'; octx.fillRect(-w/2,-h/2,w,h);
+    if(!transp){ octx.fillStyle='#ffffff'; octx.fillRect(-w/2,-h/2,w,h); }
     octx.drawImage(img, -dw/2 + offsetX, -dh/2 + offsetY, dw, dh);
   } else {
     const sc = Math.max(w/img.width, h/img.height) * zoomScale;
@@ -591,6 +653,7 @@ function generateNormal() {
   const cuts=document.getElementById('cutLinesToggle').classList.contains('on');
   const fill=document.getElementById('autoFillToggle').classList.contains('on');
   const fitMode=document.getElementById('fitModeToggle').classList.contains('on');
+  const transp=document.getElementById('transpToggle').classList.contains('on');
   const cols=Math.floor((sh.w-mCm*2+gCm)/(pW+gCm));
   const rows=Math.floor((sh.h-mCm*2+gCm)/(pH+gCm));
   if(cols<1||rows<1){alert('La foto no cabe. Ajustá las medidas.');return;}
@@ -610,7 +673,7 @@ function generateNormal() {
   const mPx=S(mCm),gPx=S(gCm),pWpx=S(pW),pHpx=S(pH);
 
   pages=[];
-  lastLayout={type:'normal',sh,pW,pH,mCm,gCm,cuts,fitMode,cols,rows,mPx,gPx,pWpx,pHpx,slotsPerPage,totalPages,allCells,cW,cH};
+  lastLayout={type:'normal',sh,pW,pH,mCm,gCm,cuts,fitMode,transp,cols,rows,mPx,gPx,pWpx,pHpx,slotsPerPage,totalPages,allCells,cW,cH};
 
   buildPageCanvases();
   showPages();
@@ -668,13 +731,13 @@ function generatePolaroid() {
 // ── MULTI-PAGE ENGINE ──
 // pages array declared above in state
 
-function drawPageToCanvas(canvas, pageIdx) {
+function drawPageToCanvas(canvas, pageIdx, forExport) {
   if(!lastLayout) return;
   const L=lastLayout;
   const{cW,cH,cols,rows,mPx,gPx,slotsPerPage,allCells}=L;
   canvas.width=cW; canvas.height=cH;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cW,cH);
+  if(!L.transp){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,cW,cH); }
   const offset=pageIdx*slotsPerPage;
 
   if(L.type==='normal'){
@@ -682,9 +745,9 @@ function drawPageToCanvas(canvas, pageIdx) {
     for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
       const i=r*cols+c, ci=offset+i;
       const x=mPx+c*(pWpx+gPx), y=mPx+r*(pHpx+gPx);
-      if(ci<allCells.length) applyImageToCanvas(ctx,allCells[ci],x,y,pWpx,pHpx,fitMode);
-      else{ctx.fillStyle='#f0f0f0';ctx.fillRect(x,y,pWpx,pHpx);}
-      if(cuts){ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.strokeRect(x,y,pWpx,pHpx);ctx.setLineDash([]);}
+      if(ci<allCells.length) applyImageToCanvas(ctx,allCells[ci],x,y,pWpx,pHpx,fitMode,L.transp);
+      else if(!L.transp){ctx.fillStyle='#f0f0f0';ctx.fillRect(x,y,pWpx,pHpx);}
+      if(cuts&&!(L.transp&&forExport)){ctx.strokeStyle='rgba(0,0,0,0.18)';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.strokeRect(x,y,pWpx,pHpx);ctx.setLineDash([]);}
     }
   } else {
     const{pWpx,pHpx,paX,paY,paW,paH,bSPx,bBPx,cuts,fitMode,showCap,capFont,capSize,polaType}=L;
@@ -731,7 +794,7 @@ function showPages() {
   pc.innerHTML='';
   pages.forEach((canvas, pi)=>{
     const wrap=document.createElement('div');
-    wrap.className='page-wrap';
+    wrap.className='page-wrap'+(lastLayout&&lastLayout.transp?' transp':'');
     wrap.dataset.page=pi;
     if(pages.length>1){
       const lbl=document.createElement('div');
@@ -999,6 +1062,7 @@ function saveProject() {
       autoFill: document.getElementById('autoFillToggle').classList.contains('on'),
       fitMode: document.getElementById('fitModeToggle').classList.contains('on'),
       cutLines: document.getElementById('cutLinesToggle').classList.contains('on'),
+      transp: document.getElementById('transpToggle').classList.contains('on'),
       polaSheetPreset: document.getElementById('polaSheetPreset').value,
       polaOrientation: document.getElementById('polaOrientation').value,
       polaBorderSide: document.getElementById('polaBorderSide').value,
@@ -1060,6 +1124,7 @@ function loadProject(input) {
           setToggle('autoFillToggle', s.autoFill!==false);
           setToggle('fitModeToggle', !!s.fitMode);
           setToggle('cutLinesToggle', s.cutLines!==false);
+          setToggle('transpToggle', !!s.transp);
           document.getElementById('polaSheetPreset').value=s.polaSheetPreset||'a4';
           document.getElementById('polaOrientation').value=s.polaOrientation||'portrait';
           document.getElementById('polaBorderSide').value=s.polaBorderSide||5; document.getElementById('polaBorderSideLabel').textContent=s.polaBorderSide||5;
@@ -1090,6 +1155,199 @@ function loadProject(input) {
 function setToggle(id, on) {
   const el=document.getElementById(id);
   if(on) el.classList.add('on'); else el.classList.remove('on');
+}
+
+// ── BACKGROUND REMOVAL ──
+let bgrTargetId = null;
+let bgrOrigSrc  = null;
+
+function openBgrModal(id, e) {
+  e.stopPropagation();
+  const item = images.find(x=>x.id===id);
+  if (!item) return;
+  bgrTargetId = id;
+  bgrOrigSrc  = item.src;
+
+  // Draw "before" preview
+  const before = document.getElementById('bgrBefore');
+  const sz = 130;
+  before.width = sz; before.height = sz;
+  const bctx = before.getContext('2d');
+  bctx.fillStyle='#333'; bctx.fillRect(0,0,sz,sz);
+  const sc = Math.min(sz/item.img.width, sz/item.img.height);
+  const dw=item.img.width*sc, dh=item.img.height*sc;
+  bctx.drawImage(item.img, (sz-dw)/2, (sz-dh)/2, dw, dh);
+
+  document.getElementById('bgrTolerance').value = 30;
+  document.getElementById('bgrTolVal').textContent = 30;
+  bgrPreview();
+  document.getElementById('bgrModal').classList.add('open');
+}
+
+function closeBgrModal() {
+  document.getElementById('bgrModal').classList.remove('open');
+  bgrTargetId = null; bgrOrigSrc = null;
+}
+
+function removeBackground(imgEl, tolerance) {
+  // Draw image to offscreen canvas
+  const oc = document.createElement('canvas');
+  oc.width = imgEl.width; oc.height = imgEl.height;
+  const ctx = oc.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0);
+  const data = ctx.getImageData(0, 0, oc.width, oc.height);
+  const px = data.data;
+  const w = oc.width, h = oc.height;
+
+  // Sample corners to detect background color (average of 4 corners)
+  function getPixel(x, y) {
+    const i = (y*w+x)*4;
+    return [px[i], px[i+1], px[i+2]];
+  }
+  const corners = [
+    getPixel(0,0), getPixel(w-1,0),
+    getPixel(0,h-1), getPixel(w-1,h-1),
+    getPixel(Math.floor(w/2),0), getPixel(0,Math.floor(h/2))
+  ];
+  const bgR = Math.round(corners.reduce((s,c)=>s+c[0],0)/corners.length);
+  const bgG = Math.round(corners.reduce((s,c)=>s+c[1],0)/corners.length);
+  const bgB = Math.round(corners.reduce((s,c)=>s+c[2],0)/corners.length);
+
+  // Flood-fill style: mark pixels similar to bg color
+  // Use a fast scan approach with tolerance
+  const visited = new Uint8Array(w*h);
+  const queue = [];
+
+  function colorDist(i) {
+    return Math.sqrt(
+      Math.pow(px[i]-bgR,2) +
+      Math.pow(px[i+1]-bgG,2) +
+      Math.pow(px[i+2]-bgB,2)
+    );
+  }
+
+  // Seed from all 4 edges
+  for(let x=0;x<w;x++){queue.push(x,0);queue.push(x,h-1);}
+  for(let y=1;y<h-1;y++){queue.push(0,y);queue.push(w-1,y);}
+
+  while(queue.length){
+    const y=queue.pop(), x=queue.pop();
+    if(x<0||x>=w||y<0||y>=h) continue;
+    const idx=y*w+x;
+    if(visited[idx]) continue;
+    visited[idx]=1;
+    const pi=idx*4;
+    if(colorDist(pi) <= tolerance) {
+      // Replace with white
+      px[pi]=255; px[pi+1]=255; px[pi+2]=255;
+      queue.push(x+1,y); queue.push(x-1,y);
+      queue.push(x,y+1); queue.push(x,y-1);
+    }
+  }
+
+  ctx.putImageData(data, 0, 0);
+  return oc.toDataURL('image/png');
+}
+
+function bgrPreview() {
+  const item = images.find(x=>x.id===bgrTargetId);
+  if (!item) return;
+  const tol = parseInt(document.getElementById('bgrTolerance').value);
+  document.getElementById('bgrTolVal').textContent = tol;
+
+  const result = removeBackground(item.img, tol);
+  const after = document.getElementById('bgrAfter');
+  const sz = 130;
+  after.width = sz; after.height = sz;
+  const ctx = after.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,sz,sz);
+  const tmp = new Image();
+  tmp.onload = () => {
+    const sc = Math.min(sz/tmp.width, sz/tmp.height);
+    const dw=tmp.width*sc, dh=tmp.height*sc;
+    ctx.drawImage(tmp, (sz-dw)/2, (sz-dh)/2, dw, dh);
+  };
+  tmp.src = result;
+}
+
+function applyBgr() {
+  const item = images.find(x=>x.id===bgrTargetId);
+  if (!item) return;
+  const tol = parseInt(document.getElementById('bgrTolerance').value);
+  const newSrc = removeBackground(item.img, tol);
+
+  // Replace image src and img object
+  const newImg = new Image();
+  newImg.onload = () => {
+    item.src = newSrc;
+    item.img = newImg;
+    item.offsetX = 0; item.offsetY = 0;
+    renderThumbs(); renderCaptionList();
+    closeBgrModal();
+  };
+  newImg.src = newSrc;
+}
+
+// ── VISTAS ──
+function showView(v){
+  document.body.classList.toggle('view-dtf', v==='dtf');
+  document.getElementById('vbtnLayout').classList.toggle('active', v!=='dtf');
+  document.getElementById('vbtnDtf').classList.toggle('active', v==='dtf');
+  const dv=document.getElementById('dtfView');
+  if(v==='dtf' && !dv.querySelector('iframe')){ const f=document.createElement('iframe'); f.src='dtf/index.html'; f.title='Preparador DTF UV'; dv.appendChild(f); }
+  closePhotoToolbar();
+}
+function ppToast(t){ const m=document.getElementById('ppToast'); m.textContent=t; m.classList.add('show'); clearTimeout(m._t); m._t=setTimeout(()=>m.classList.remove('show'),2600); }
+
+// ── RECIBIR PNG DESDE EL PREPARADOR DTF ──
+window.addEventListener('message', e=>{
+  if(e.origin!==location.origin && !(location.origin==='null'||location.protocol==='file:')) return;
+  const d=e.data; if(!d||d.type!=='dtf-png'||!Array.isArray(d.files)) return;
+  let n=0;
+  d.files.forEach(f=>{
+    if(typeof f.src!=='string'||!f.src.startsWith('data:image/png')) return;
+    const img=new Image();
+    img.onload=()=>{
+      images.push({ id:++idCounter, src:f.src, img, name:String(f.name||'DTF.png'), caption:'', offsetX:0, offsetY:0, rotation:0, zoom:100, brightness:0, contrast:0 });
+      renderThumbs(); renderCaptionList();
+      if(++n===d.files.length){
+        // primera pieza: medida real como medida de foto, encajada y con fondo transparente
+        const w=+d.files[0].wCm, h=+d.files[0].hCm;
+        if(w>0&&h>0){ document.getElementById('photoW').value=w.toFixed(1); document.getElementById('photoH').value=h.toFixed(1); document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active')); }
+        setToggle('fitModeToggle', true); setToggle('transpToggle', true); setToggle('autoFillToggle', false);
+        const nb=document.querySelector('.mode-tab'); if(currentMode!=='normal'&&nb) switchMode('normal', nb);
+        showView('layout');
+        ppToast(n+(n===1?' diseño agregado':' diseños agregados')+' desde DTF');
+      }
+    };
+    img.src=f.src;
+  });
+});
+
+// ── EXPORTAR PNG TRANSPARENTE 300 DPI (una por hoja) ──
+const PP_CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function ppCrc(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=PP_CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function pngWithDpi(canvas,dpi){
+  const b=await new Promise(r=>canvas.toBlob(r,'image/png')); const src=new Uint8Array(await b.arrayBuffer());
+  const ppm=Math.round(dpi/0.0254), ch=new Uint8Array(21), dv=new DataView(ch.buffer);
+  dv.setUint32(0,9); ch.set([112,72,89,115],4); dv.setUint32(8,ppm); dv.setUint32(12,ppm); ch[16]=1; dv.setUint32(17,ppCrc(ch.subarray(4,17)));
+  const out=new Uint8Array(src.length+21); out.set(src.subarray(0,33)); out.set(ch,33); out.set(src.subarray(33),54);
+  return new Blob([out],{type:'image/png'});
+}
+async function exportPNG(){
+  if(!pages.length){alert('Primero generá el diseño.');return;}
+  if(lastLayout.type!=='normal'||!lastLayout.transp){ if(!confirm('La hoja tiene fondo blanco. ¿Exportar igual en PNG? (Para DTF activá "Fondo transparente" y generá de nuevo)')) return; }
+  const SCALE=118.11/100, ts=Date.now();
+  for(let pi=0;pi<pages.length;pi++){
+    const base=document.createElement('canvas'); drawPageToCanvas(base,pi,true);
+    const hi=document.createElement('canvas'); hi.width=Math.round(base.width*SCALE); hi.height=Math.round(base.height*SCALE);
+    const ctx=hi.getContext('2d'); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(base,0,0,hi.width,hi.height);
+    const blob=await pngWithDpi(hi,300);
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    a.href=url; a.download=`PhotoPrint_DTF_300dpi${pages.length>1?'_hoja'+(pi+1):''}_${ts}.png`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    await new Promise(r=>setTimeout(r,400));
+  }
 }
 
 // Init
