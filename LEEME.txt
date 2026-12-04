@@ -1,0 +1,18 @@
+PHOTOPRINT + PREPARADOR DTF UV
+
+Subí a tu hosting todo tal cual, respetando las carpetas:
+
+  index.html                         PhotoPrint (reemplaza al anterior)
+  dtf/index.html                     Preparador DTF UV
+  dtf/lib/tf.min.js                  TensorFlow.js (mejora con IA)
+  dtf/models/esrgan-slim-x2.json     Modelo IA x2
+  dtf/models/esrgan-slim-x4.json     Modelo IA x4
+
+Tiene que abrirse desde la web (http/https), no con doble clic en el archivo.
+
+Flujo:
+1. Pestaña "Preparar DTF": cargás los archivos del cliente, limpiás, medida, IA.
+2. "Enviar todo a PhotoPrint" (o "-> PhotoPrint" en cada tarjeta).
+3. PhotoPrint vuelve a "Acomodo" con: medida de la pieza, "Ajustar imagen al marco" y
+   "Fondo transparente (DTF)" activados.
+4. Generar diseño -> "Exportar PNG transparente (DTF)" (300 DPI, sin líneas de corte).
