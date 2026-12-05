@@ -168,7 +168,8 @@
   .vbtn { padding:6px 12px; border:none; border-radius:6px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
   .vbtn.active { background:var(--accent); color:#111; }
   #dtfView { display:none; flex:1; min-height:0; background:#fff; }
-  #dtfView iframe { width:100%; height:100%; border:0; display:block; }
+  #dtfView { position:relative; }
+  #dtfView iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:block; }
   body.view-dtf .main { display:none; }
   body.view-dtf #dtfView { display:block; height:calc(100vh - 50px); }
   body.view-dtf .header-btns { display:none; }
@@ -437,6 +438,8 @@
 </div>
 
 <script>
+// Si por error PhotoPrint se carga dentro de sí mismo, no hace nada (lo maneja la página de afuera)
+try{ if(window.parent!==window && window.parent.document.getElementById('dtfView')) document.documentElement.innerHTML=''; }catch(e){}
 // ── STATE ──
 let currentMode = 'normal';
 let idCounter = 0;
@@ -1294,7 +1297,15 @@ function showView(v){
   document.getElementById('vbtnLayout').classList.toggle('active', v!=='dtf');
   document.getElementById('vbtnDtf').classList.toggle('active', v==='dtf');
   const dv=document.getElementById('dtfView');
-  if(v==='dtf' && !dv.querySelector('iframe')){ const f=document.createElement('iframe'); f.src='dtf/index.html'; f.title='Preparador DTF UV'; dv.appendChild(f); }
+  if(v==='dtf' && !dv.querySelector('iframe,.dtf-missing')){
+    const f=document.createElement('iframe'); f.src='dtf/index.html'; f.title='Preparador DTF UV';
+    f.onload=()=>{ let wrong=false; try{ wrong=!/Preparador DTF/i.test(f.contentDocument.title||''); }catch(e){}
+      if(wrong){ f.remove(); const m=document.createElement('div'); m.className='dtf-missing';
+        m.style.cssText='padding:48px 24px;color:#111;font:15px/1.6 Arial,sans-serif;max-width:640px;margin:auto';
+        m.innerHTML='<b style="font-size:20px">Falta la carpeta <code>dtf</code> en el servidor</b><p>Subí la carpeta <code>dtf</code> completa (con <code>index.html</code>, <code>lib/</code> y <code>models/</code>) al lado de este <code>index.html</code> y volvé a publicar.</p>';
+        dv.appendChild(m); } };
+    dv.appendChild(f);
+  }
   closePhotoToolbar();
 }
 function ppToast(t){ const m=document.getElementById('ppToast'); m.textContent=t; m.classList.add('show'); clearTimeout(m._t); m._t=setTimeout(()=>m.classList.remove('show'),2600); }
