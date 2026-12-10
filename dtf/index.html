@@ -130,7 +130,8 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
     <label>Color</label>
     <select id="cmode"><option value="rgb">RGB (el RIP convierte el color)</option><option value="cmyk">CMYK (conversión simple)</option></select>
     <div id="spotRows"></div>
-    <p class="hint">Cada Spot se arma con la silueta del diseño: negro = tinta al 100%. Achicar 1–2 px el blanco evita que asome por el borde.</p>
+    <label class="chk"><input type="checkbox" id="spInv"> Spots como Photoshop (negro = tinta)</label>
+    <p class="hint">Cada Spot se arma con la silueta del diseño. Achicar 1–2 px el blanco evita que asome por el borde.</p>
   </div>
   <h2>Vista previa sobre</h2>
   <select id="pvbg"><option value="bg-check">Cuadritos (transparente)</option><option value="bg-black">Negro</option><option value="bg-white">Blanco</option><option value="bg-mag">Magenta</option></select>
@@ -192,7 +193,7 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
 <script>
 {
 const $=s=>document.querySelector(s);
-const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'sil',px:1},{t:'sil',px:1},{t:'none',px:1},{t:'none',px:1}],side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
+const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',spInv:true,nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'sil',px:1},{t:'sil',px:1},{t:'none',px:1},{t:'none',px:1}],side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
 const items=[];let gen=0,dl=null,timer=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('dtfS')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('dtfS',JSON.stringify(S))}catch(e){}};
@@ -206,7 +207,7 @@ function syncUI(){
   $('#modeHint').textContent={edge:'Borra el fondo que toca los bordes y respeta los blancos internos (ojos, letras, rellenos).',all:'Borra ese color en toda la imagen, también dentro de letras como la O o la A.',sticker:'Para mockups de stickers: borra el fondo, el troquel blanco y la sombra gris de afuera, y deja solo el dibujo.',none:'Para PNG que ya vienen transparentes: no borra nada, solo recorta, ajusta la medida y arma la salida.'}[S.mode];
   $('#tol').value=S.tol;$('#tolV').textContent=S.tol;$('#soft').value=S.soft;$('#softV').textContent=S.soft;
   $('#auto').checked=S.auto;$('#bgc').disabled=S.auto;$('#bgc').value=hex(S.bgc);$('#specks').checked=S.specks;
-  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=d]').forEach(b=>b.textContent=S.fmt==='tif'?'TIF':'PNG');$('#pvbg').value=S.pv;
+  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#spInv').checked=S.spInv!==false;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=d]').forEach(b=>b.textContent=S.fmt==='tif'?'TIF':'PNG');$('#pvbg').value=S.pv;
 }
 syncUI();
 const changed=()=>{save();syncUI();clearTimeout(timer);timer=setTimeout(runAll,250)};
@@ -225,6 +226,7 @@ $('#split').onchange=e=>{S.split=e.target.checked;changed()};
 $('#ai').onchange=e=>{S.ai=e.target.value;changed()};
 $('#fmt').onchange=e=>{S.fmt=e.target.value;save();syncUI()};
 $('#cmode').onchange=e=>{S.cmode=e.target.value;save()};
+$('#spInv').onchange=e=>{S.spInv=e.target.checked;save()};
 function renderSpots(){
   const box=$('#spotRows');if(!box.children.length){
     box.innerHTML=[0,1,2,3].map(i=>'<div class="row" style="align-items:flex-end;margin-top:6px"><div style="flex:0 0 58px;font-weight:700;padding-bottom:12px">Spot '+(i+1)+'</div><div style="flex:1"><select data-sp="'+i+'"><option value="none">Vacío</option><option value="sil">Silueta</option><option value="choke">Silueta achicada</option><option value="spread">Silueta agrandada</option><option value="full">Todo el archivo</option></select></div><div style="flex:0 0 70px"><label>px</label><input type="number" min="1" max="20" step="1" data-px="'+i+'"></div></div>').join('');
@@ -511,13 +513,13 @@ function tiffBlob(canvas){
   const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,N=w*h;
   const A=new Uint8Array(N);for(let p=0;p<N;p++)A[p]=px[p*4+3];
   const spots=S.spots.map(sp=>sp.t==='none'?null:sp.t==='full'?'full':sp.t==='sil'?A:morph(A,w,h,sp.px,sp.t==='spread'));
-  const ns=nc+4,row=w*ns,rps=Math.max(1,Math.floor(131072/row)),strips=[];
+  const inv=S.spInv!==false,ns=nc+4,row=w*ns,rps=Math.max(1,Math.floor(131072/row)),strips=[];
   for(let y0=0;y0<h;y0+=rps){const y1=Math.min(h,y0+rps),buf=new Uint8Array((y1-y0)*row);let o=0;
     for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const p=y*w+x,i=p*4,a=px[i+3]/255;
       const r=px[i]*a+255*(1-a),g=px[i+1]*a+255*(1-a),b=px[i+2]*a+255*(1-a);
       if(cmyk){const k=255-Math.max(r,g,b),d=255-k||1;buf[o++]=k>=255?0:Math.round((255-r-k)/d*255);buf[o++]=k>=255?0:Math.round((255-g-k)/d*255);buf[o++]=k>=255?0:Math.round((255-b-k)/d*255);buf[o++]=Math.round(k)}
       else{buf[o++]=Math.round(r);buf[o++]=Math.round(g);buf[o++]=Math.round(b)}
-      for(const sp of spots)buf[o++]=sp===null?0:sp==='full'?255:sp[p];}
+      for(const sp of spots){const v=sp===null?0:sp==='full'?255:sp[p];buf[o++]=inv?255-v:v}}
     strips.push(lzw(buf))}
   const res=psRes(['Spot 1','Spot 2','Spot 3','Spot 4'],dpi),sw='Preparador DTF UV\0';
   const tags=[[256,4,1,w],[257,4,1,h],[258,3,ns,null],[259,3,1,5],[262,3,1,cmyk?5:2],[273,4,strips.length,null],[277,3,1,ns],[278,4,1,rps],[279,4,strips.length,null],[282,5,1,null],[283,5,1,null],[284,3,1,1],[296,3,1,2],[305,2,sw.length,null]];
