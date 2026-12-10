@@ -193,9 +193,11 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
 <script>
 {
 const $=s=>document.querySelector(s);
-const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',spInv:true,nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'sil',px:1},{t:'sil',px:1},{t:'none',px:1},{t:'none',px:1}],side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
+const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',spInv:true,nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'choke',px:1},{t:'none',px:1},{t:'sil',px:1},{t:'none',px:1}],spotsV:2,side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
 const items=[];let gen=0,dl=null,timer=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('dtfS')||'{}'))}catch(e){}
+// configuración probada en el equipo: Spot 1 blanco, Spot 3 barniz
+if(S.spotsV!==2){S.spots=[{t:'choke',px:1},{t:'none',px:1},{t:'sil',px:1},{t:'none',px:1}];S.spInv=true;S.spotsV=2}
 const save=()=>{try{localStorage.setItem('dtfS',JSON.stringify(S))}catch(e){}};
 const toast=t=>{const m=$('#msg');m.textContent=t;m.classList.add('show');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('show'),2600)};
 const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
