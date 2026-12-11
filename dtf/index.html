@@ -60,6 +60,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .meta .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta .sz{font-variant-numeric:tabular-nums}
 .warn{color:#c2410c;font-size:13px}
+.dims{display:flex;gap:6px;align-items:flex-end}.dims label{margin:0;font-size:12px;flex:1}.dims input{min-height:40px;padding:6px}.dims span{padding-bottom:10px;color:var(--mut);font-size:13px}
+.orig{font-size:12px;color:var(--mut)}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{min-height:40px;padding:0 12px;font-size:14px;flex:1}
 .acts input{flex:0 0 76px;min-height:40px}.acts .btn{flex:1 1 auto}
 .empty{color:var(--mut);padding:24px 0}
@@ -256,6 +258,14 @@ function loadPdfJs(){
   return pdfReady;
 }
 const MAXS=9000;
+async function readDpi(file){
+  try{const b=new Uint8Array(await file.slice(0,262144).arrayBuffer()),v=new DataView(b.buffer);
+    if(b[0]===0x89&&b[1]===0x50){let o=8;while(o+12<=b.length){const len=v.getUint32(o),t=String.fromCharCode(b[o+4],b[o+5],b[o+6],b[o+7]);
+        if(t==='pHYs'&&b[o+16]===1)return v.getUint32(o+8)*0.0254;if(t==='IDAT')break;o+=12+len}}
+    if(b[0]===0xFF&&b[1]===0xD8){let o=2;while(o+4<b.length&&b[o]===0xFF){const m=b[o+1],len=v.getUint16(o+2);
+        if(m===0xE0&&b[o+4]===0x4A&&b[o+5]===0x46){const u=b[o+11],x=v.getUint16(o+12);if(u===1)return x;if(u===2)return x*2.54}
+        if(m===0xDA)break;o+=2+len}}
+  }catch(e){}return null}
 async function decode(file){
   const c=document.createElement('canvas');
   if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
@@ -271,13 +281,14 @@ async function decode(file){
   let k=Math.min(1,MAXS/Math.max(bmp.width,bmp.height));
   c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
-  return {c,pdf:false};
+  const fd=await readDpi(file);
+  return {c,pdf:false,fileDpi:fd,dpi:fd?fd*k:null};
 }
 async function addFiles(fs){
   for(const f of fs){
     const it={id:Math.random().toString(36).slice(2),name:f.name,cm:'',src:null,out:null,orig:false};
     items.push(it);renderCard(it,'Leyendo…');
-    try{const r=await decode(f);it.src=r.c;it.pdf=r.pdf;await processOne(it,gen)}
+    try{const r=await decode(f);it.src=r.c;it.pdf=r.pdf;it.fileDpi=r.fileDpi;it.srcDpi=r.dpi;it.fw=r.c.width;it.fh=r.c.height;await processOne(it,gen)}
     catch(e){renderCard(it,'No se pudo abrir este archivo. Exportalo como PNG, JPG o PDF.')}
   }
   refreshBar();
@@ -416,7 +427,8 @@ function pipeline(it,src){
   else{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(id,0,0);
     srcs=[{c:tmp,r:S.trim?(bbox(d,w,h)||{x:0,y:0,w,h}):{x:0,y:0,w,h}}]}
   const dpi=S.dpi,cm=parseFloat(it.cm||S.cm),pad=Math.round((parseFloat(S.pad)||0)/25.4*dpi);let maxSc=0;
-  const outs=srcs.map(({c,r})=>{let sc=1;if(cm>0)sc=(cm/2.54*dpi)/(S.side==='w'?r.w:r.h);maxSc=Math.max(maxSc,sc);
+  const up=src.width/it.src.width,keep=!(cm>0)&&it.srcDpi>=150?dpi/(it.srcDpi*up):1;it.pad=pad;
+  const outs=srcs.map(({c,r})=>{let sc=keep;if(cm>0)sc=(cm/2.54*dpi)/((it.side||S.side)==='w'?r.w:r.h);maxSc=Math.max(maxSc,sc*up);
     const o=document.createElement('canvas');o.width=Math.max(1,Math.round(r.w*sc)+2*pad);o.height=Math.max(1,Math.round(r.h*sc)+2*pad);
     const oc=o.getContext('2d');oc.imageSmoothingEnabled=true;oc.imageSmoothingQuality='high';
     oc.drawImage(c,r.x,r.y,r.w,r.h,pad,pad,o.width-2*pad,o.height-2*pad);return o});
@@ -428,9 +440,11 @@ async function runAll(){const g=++gen;for(const it of items){if(g!==gen)return;a
 function renderCard(it,state){
   let el=document.getElementById('c'+it.id);
   if(!el){el=document.createElement('div');el.className='card';el.id='c'+it.id;
-    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="warn"></div><div class="acts"><input type="number" min="0.5" step="0.1" placeholder="cm" aria-label="Medida propia en cm"><button class="btn ghost" data-a="o">Original</button><button class="btn" data-a="d">'+(S.fmt==='tif'?'TIF':'PNG')+'</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
+    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="dims"><label>Ancho<input type="text" inputmode="decimal" data-d="w" aria-label="Ancho en cm"></label><span>×</span><label>Alto<input type="text" inputmode="decimal" data-d="h" aria-label="Alto en cm"></label><span>cm</span></div><div class="orig"></div><div class="warn"></div><div class="acts"><button class="btn ghost" data-a="o">Original</button><button class="btn" data-a="d">'+(S.fmt==='tif'?'TIF':'PNG')+'</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
     $('#grid').appendChild(el);
-    el.querySelector('input').oninput=e=>{it.cm=e.target.value;clearTimeout(it._t);it._t=setTimeout(()=>processOne(it,gen),300)};
+    el.querySelectorAll('[data-d]').forEach(inp=>{inp.oninput=()=>{const v=parseFloat(inp.value.replace(',','.'));clearTimeout(it._t);
+      if(!(v>0))return;it._t=setTimeout(()=>{it.cm=v;it.side=inp.dataset.d;processOne(it,gen)},500)};
+      inp.onblur=()=>setTimeout(()=>renderCard(it),600);inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()}});
     el.querySelector('[data-a=o]').onclick=e=>{it.orig=!it.orig;e.target.textContent=it.orig?'Resultado':'Original';renderCard(it)};
     el.querySelector('[data-a=d]').onclick=()=>downloadOne(it);
     const pb=el.querySelector('[data-a=p]');pb.hidden=!inPP;pb.onclick=()=>sendPP([it]);
@@ -444,7 +458,15 @@ function renderCard(it,state){
   for(const show of shows){const im=document.createElement('canvas');const k=Math.min(1,lim/Math.max(show.width,show.height));
     im.width=Math.max(1,Math.round(show.width*k));im.height=Math.max(1,Math.round(show.height*k));im.getContext('2d').drawImage(show,0,0,im.width,im.height);pv.appendChild(im)}
   const o=it.out,f=v=>(v/S.dpi*2.54).toFixed(1).replace('.',',');
-  sz.textContent=it.outs.length>1?it.outs.length+' piezas · '+f(Math.min(...it.outs.map(c=>c.width)))+' a '+f(Math.max(...it.outs.map(c=>c.width)))+' cm de ancho a '+S.dpi+' DPI':f(o.width)+' × '+f(o.height)+' cm · '+o.width+' × '+o.height+' px a '+S.dpi+' DPI';
+  const fc=v=>(v/S.dpi*2.54).toFixed(1).replace('.',',');
+  el.querySelectorAll('[data-d]').forEach(inp=>{if(document.activeElement!==inp)inp.value=fc((inp.dataset.d==='w'?o.width:o.height)-2*(it.pad||0))});
+  el.querySelector('[data-d=w]').parentElement.firstChild.textContent=it.outs.length>1?'Ancho c/u':'Ancho';
+  const og=el.querySelector('.orig');
+  if(it.pdf)og.textContent='PDF: se toma la medida de la página';
+  else if(it.fileDpi){const cmw=(it.fw/(it.srcDpi||1)*2.54).toFixed(1).replace('.',','),cmh=(it.fh/(it.srcDpi||1)*2.54).toFixed(1).replace('.',',');
+    og.textContent='Original: '+cmw+' × '+cmh+' cm a '+Math.round(it.fileDpi)+' DPI'+(it.fileDpi<150?' (baja resolución, no se usa como medida)':'');}
+  else og.textContent='El original no trae medida guardada';
+  sz.textContent=it.outs.length>1?it.outs.length+' piezas · '+f(Math.min(...it.outs.map(c=>c.width)))+' a '+f(Math.max(...it.outs.map(c=>c.width)))+' cm de ancho a '+S.dpi+' DPI':'Archivo: '+f(o.width)+' × '+f(o.height)+' cm'+(it.pad?' (con margen)':'')+' · '+o.width+' × '+o.height+' px a '+S.dpi+' DPI';
   const msgs=[];
   if(it.scale>(it.ai?2.2:1.6))msgs.push('Ampliado ×'+it.scale.toFixed(1).replace('.',',')+': la imagen es chica para esa medida, puede verse pixelada.');
   if(it.ai)msgs.unshift('Mejorada con IA ×'+it.ai+'.');if(it.aiNote)msgs.push(it.aiNote);
