@@ -60,6 +60,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .meta .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta .sz{font-variant-numeric:tabular-nums}
 .warn{color:#c2410c;font-size:13px}
+.dims{display:flex;gap:6px;align-items:flex-end}.dims label{margin:0;font-size:12px;flex:1}.dims input{min-height:40px;padding:6px}.dims span{padding-bottom:10px;color:var(--mut);font-size:13px}
+.orig{font-size:12px;color:var(--mut)}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{min-height:40px;padding:0 12px;font-size:14px;flex:1}
 .acts input{flex:0 0 76px;min-height:40px}.acts .btn{flex:1 1 auto}
 .empty{color:var(--mut);padding:24px 0}
@@ -76,6 +78,11 @@ main[hidden]{display:none}
 .pi input{min-height:40px;padding:6px}
 .roll{background:var(--panel);padding:12px;overflow:auto;max-height:78vh}
 .roll canvas{display:block;margin:auto;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 14px}
+.pc{border:1px solid var(--line);padding:10px 12px}.pc b{display:block;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}.pc span{font-size:13px;color:var(--mut)}
+.pc.pub{border-top:4px solid var(--mag)}.pc.gre{border-top:4px solid var(--cy)}.pc.cost{border-top:4px solid var(--ink)}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:4px 8px;align-items:center;font-size:14px}.pg input,.pg select{min-height:40px;padding:6px}
+.pg .hd{grid-column:1/-1;font-weight:700;margin-top:10px}
 .big{font-size:clamp(26px,3vw,34px);font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;line-height:1.1}
 details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -130,7 +137,8 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
     <label>Color</label>
     <select id="cmode"><option value="rgb">RGB (el RIP convierte el color)</option><option value="cmyk">CMYK (conversión simple)</option></select>
     <div id="spotRows"></div>
-    <p class="hint">Cada Spot se arma con la silueta del diseño: negro = tinta al 100%. Achicar 1–2 px el blanco evita que asome por el borde.</p>
+    <label class="chk"><input type="checkbox" id="spInv"> Spots como Photoshop (negro = tinta)</label>
+    <p class="hint">Cada Spot se arma con la silueta del diseño. Achicar 1–2 px el blanco evita que asome por el borde.</p>
   </div>
   <h2>Vista previa sobre</h2>
   <select id="pvbg"><option value="bg-check">Cuadritos (transparente)</option><option value="bg-black">Negro</option><option value="bg-white">Blanco</option><option value="bg-mag">Magenta</option></select>
@@ -176,6 +184,31 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
   <div class="row"><div style="flex:1"><label>Copias para todos</label><input type="number" id="qAllN" min="0" max="999" value="20"></div><button class="btn ghost" id="qAll" style="flex:1;min-height:44px;align-self:flex-end">Aplicar a todos</button></div>
   <div class="plist" id="plist"></div>
   <p class="hint">La medida de cada diseño es la que sale del paso 1. El archivo se exporta con la salida elegida ahí (TIF con Spots o PNG).</p>
+  <details id="pcfg"><summary>Precios y costos</summary>
+  <div class="pg">
+    <div class="hd">Precio público</div>
+    <span>Mínimo (hasta 30 cm)</span><input type="number" min="0" data-k="pub.min">
+    <span>Medio metro (hasta 50 cm)</span><input type="number" min="0" data-k="pub.half">
+    <span>Metro lineal</span><input type="number" min="0" data-k="pub.m">
+    <div class="hd">Precio gremio</div>
+    <span>Mínimo (hasta 30 cm)</span><input type="number" min="0" data-k="gre.min">
+    <span>Medio metro (hasta 50 cm)</span><input type="number" min="0" data-k="gre.half">
+    <span>Metro lineal</span><input type="number" min="0" data-k="gre.m">
+    <div class="hd">Cómo cobrar</div>
+    <span>Más de 1 metro</span><select data-k="over"><option value="prop">Proporcional</option><option value="half">Por ½ metro</option></select>
+    <span>Redondear precio a</span><select data-k="round"><option value="1">$1</option><option value="10">$10</option><option value="100">$100</option><option value="500">$500</option><option value="1000">$1.000</option></select>
+    <div class="hd">Costos</div>
+    <span>Rollo de film A+B ($)</span><input type="number" min="0" data-k="rollo">
+    <span>Metros del rollo</span><input type="number" min="1" data-k="rolloM">
+    <span>Tinta por metro ($)</span><input type="number" min="0" data-k="tinta">
+    <span>Otros insumos por metro ($)</span><input type="number" min="0" data-k="otros">
+    <span>Costo del minuto ($)</span><input type="number" min="0" data-k="cMin">
+    <span>Minutos por metro</span><input type="number" min="0" step="0.5" data-k="minM">
+    <div class="hd">Calcular un largo a mano</div>
+    <span>Largo (cm)</span><input type="number" min="0" id="manL" placeholder="ej. 45">
+  </div>
+  <p class="status" id="manOut"></p>
+  </details>
 </aside>
 <section>
   <div class="bar" style="margin-top:0">
@@ -183,6 +216,7 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
     <span style="flex:1"></span>
     <button class="btn" id="nExp" disabled>Exportar tira</button>
   </div>
+  <div class="prices" id="nPrice" hidden></div>
   <p class="warn" id="nWarn"></p>
   <div class="roll"><canvas id="nCv" width="10" height="10"></canvas></div>
 </section>
@@ -192,9 +226,11 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
 <script>
 {
 const $=s=>document.querySelector(s);
-const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'sil',px:1},{t:'sil',px:1},{t:'none',px:1},{t:'none',px:1}],side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
+const S={mode:'edge',tol:38,soft:18,auto:true,bgc:[255,255,255],specks:true,split:false,ai:'auto',fmt:'tif',spInv:true,pr:{pub:{min:0,half:0,m:0},gre:{min:0,half:0,m:0},over:'prop',round:100,rollo:0,rolloM:100,tinta:0,otros:0,cMin:0,minM:0},nW:30,nL:100,nM:5,nGx:3,nGy:3,nR:true,nMode:'auto',cmode:'rgb',spots:[{t:'choke',px:1},{t:'none',px:1},{t:'sil',px:1},{t:'none',px:1}],spotsV:2,side:'w',cm:'',dpi:300,pad:1,trim:true,pv:'bg-check'};
 const items=[];let gen=0,dl=null,timer=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('dtfS')||'{}'))}catch(e){}
+// configuración probada en el equipo: Spot 1 blanco, Spot 3 barniz
+if(S.spotsV!==2){S.spots=[{t:'choke',px:1},{t:'none',px:1},{t:'sil',px:1},{t:'none',px:1}];S.spInv=true;S.spotsV=2}
 const save=()=>{try{localStorage.setItem('dtfS',JSON.stringify(S))}catch(e){}};
 const toast=t=>{const m=$('#msg');m.textContent=t;m.classList.add('show');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('show'),2600)};
 const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -206,7 +242,7 @@ function syncUI(){
   $('#modeHint').textContent={edge:'Borra el fondo que toca los bordes y respeta los blancos internos (ojos, letras, rellenos).',all:'Borra ese color en toda la imagen, también dentro de letras como la O o la A.',sticker:'Para mockups de stickers: borra el fondo, el troquel blanco y la sombra gris de afuera, y deja solo el dibujo.',none:'Para PNG que ya vienen transparentes: no borra nada, solo recorta, ajusta la medida y arma la salida.'}[S.mode];
   $('#tol').value=S.tol;$('#tolV').textContent=S.tol;$('#soft').value=S.soft;$('#softV').textContent=S.soft;
   $('#auto').checked=S.auto;$('#bgc').disabled=S.auto;$('#bgc').value=hex(S.bgc);$('#specks').checked=S.specks;
-  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=d]').forEach(b=>b.textContent=S.fmt==='tif'?'TIF':'PNG');$('#pvbg').value=S.pv;
+  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#spInv').checked=S.spInv!==false;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=d]').forEach(b=>b.textContent=S.fmt==='tif'?'TIF':'PNG');$('#pvbg').value=S.pv;
 }
 syncUI();
 const changed=()=>{save();syncUI();clearTimeout(timer);timer=setTimeout(runAll,250)};
@@ -225,6 +261,7 @@ $('#split').onchange=e=>{S.split=e.target.checked;changed()};
 $('#ai').onchange=e=>{S.ai=e.target.value;changed()};
 $('#fmt').onchange=e=>{S.fmt=e.target.value;save();syncUI()};
 $('#cmode').onchange=e=>{S.cmode=e.target.value;save()};
+$('#spInv').onchange=e=>{S.spInv=e.target.checked;save()};
 function renderSpots(){
   const box=$('#spotRows');if(!box.children.length){
     box.innerHTML=[0,1,2,3].map(i=>'<div class="row" style="align-items:flex-end;margin-top:6px"><div style="flex:0 0 58px;font-weight:700;padding-bottom:12px">Spot '+(i+1)+'</div><div style="flex:1"><select data-sp="'+i+'"><option value="none">Vacío</option><option value="sil">Silueta</option><option value="choke">Silueta achicada</option><option value="spread">Silueta agrandada</option><option value="full">Todo el archivo</option></select></div><div style="flex:0 0 70px"><label>px</label><input type="number" min="1" max="20" step="1" data-px="'+i+'"></div></div>').join('');
@@ -252,6 +289,14 @@ function loadPdfJs(){
   return pdfReady;
 }
 const MAXS=9000;
+async function readDpi(file){
+  try{const b=new Uint8Array(await file.slice(0,262144).arrayBuffer()),v=new DataView(b.buffer);
+    if(b[0]===0x89&&b[1]===0x50){let o=8;while(o+12<=b.length){const len=v.getUint32(o),t=String.fromCharCode(b[o+4],b[o+5],b[o+6],b[o+7]);
+        if(t==='pHYs'&&b[o+16]===1)return v.getUint32(o+8)*0.0254;if(t==='IDAT')break;o+=12+len}}
+    if(b[0]===0xFF&&b[1]===0xD8){let o=2;while(o+4<b.length&&b[o]===0xFF){const m=b[o+1],len=v.getUint16(o+2);
+        if(m===0xE0&&b[o+4]===0x4A&&b[o+5]===0x46){const u=b[o+11],x=v.getUint16(o+12);if(u===1)return x;if(u===2)return x*2.54}
+        if(m===0xDA)break;o+=2+len}}
+  }catch(e){}return null}
 async function decode(file){
   const c=document.createElement('canvas');
   if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
@@ -267,13 +312,14 @@ async function decode(file){
   let k=Math.min(1,MAXS/Math.max(bmp.width,bmp.height));
   c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
-  return {c,pdf:false};
+  const fd=await readDpi(file);
+  return {c,pdf:false,fileDpi:fd,dpi:fd?fd*k:null};
 }
 async function addFiles(fs){
   for(const f of fs){
     const it={id:Math.random().toString(36).slice(2),name:f.name,cm:'',src:null,out:null,orig:false};
     items.push(it);renderCard(it,'Leyendo…');
-    try{const r=await decode(f);it.src=r.c;it.pdf=r.pdf;await processOne(it,gen)}
+    try{const r=await decode(f);it.src=r.c;it.pdf=r.pdf;it.fileDpi=r.fileDpi;it.srcDpi=r.dpi;it.fw=r.c.width;it.fh=r.c.height;await processOne(it,gen)}
     catch(e){renderCard(it,'No se pudo abrir este archivo. Exportalo como PNG, JPG o PDF.')}
   }
   refreshBar();
@@ -412,7 +458,8 @@ function pipeline(it,src){
   else{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(id,0,0);
     srcs=[{c:tmp,r:S.trim?(bbox(d,w,h)||{x:0,y:0,w,h}):{x:0,y:0,w,h}}]}
   const dpi=S.dpi,cm=parseFloat(it.cm||S.cm),pad=Math.round((parseFloat(S.pad)||0)/25.4*dpi);let maxSc=0;
-  const outs=srcs.map(({c,r})=>{let sc=1;if(cm>0)sc=(cm/2.54*dpi)/(S.side==='w'?r.w:r.h);maxSc=Math.max(maxSc,sc);
+  const up=src.width/it.src.width,keep=!(cm>0)&&it.srcDpi>=150?dpi/(it.srcDpi*up):1;it.pad=pad;
+  const outs=srcs.map(({c,r})=>{let sc=keep;if(cm>0)sc=(cm/2.54*dpi)/((it.side||S.side)==='w'?r.w:r.h);maxSc=Math.max(maxSc,sc*up);
     const o=document.createElement('canvas');o.width=Math.max(1,Math.round(r.w*sc)+2*pad);o.height=Math.max(1,Math.round(r.h*sc)+2*pad);
     const oc=o.getContext('2d');oc.imageSmoothingEnabled=true;oc.imageSmoothingQuality='high';
     oc.drawImage(c,r.x,r.y,r.w,r.h,pad,pad,o.width-2*pad,o.height-2*pad);return o});
@@ -424,9 +471,11 @@ async function runAll(){const g=++gen;for(const it of items){if(g!==gen)return;a
 function renderCard(it,state){
   let el=document.getElementById('c'+it.id);
   if(!el){el=document.createElement('div');el.className='card';el.id='c'+it.id;
-    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="warn"></div><div class="acts"><input type="number" min="0.5" step="0.1" placeholder="cm" aria-label="Medida propia en cm"><button class="btn ghost" data-a="o">Original</button><button class="btn" data-a="d">'+(S.fmt==='tif'?'TIF':'PNG')+'</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
+    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="dims"><label>Ancho<input type="text" inputmode="decimal" data-d="w" aria-label="Ancho en cm"></label><span>×</span><label>Alto<input type="text" inputmode="decimal" data-d="h" aria-label="Alto en cm"></label><span>cm</span></div><div class="orig"></div><div class="warn"></div><div class="acts"><button class="btn ghost" data-a="o">Original</button><button class="btn" data-a="d">'+(S.fmt==='tif'?'TIF':'PNG')+'</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
     $('#grid').appendChild(el);
-    el.querySelector('input').oninput=e=>{it.cm=e.target.value;clearTimeout(it._t);it._t=setTimeout(()=>processOne(it,gen),300)};
+    el.querySelectorAll('[data-d]').forEach(inp=>{inp.oninput=()=>{const v=parseFloat(inp.value.replace(',','.'));clearTimeout(it._t);
+      if(!(v>0))return;it._t=setTimeout(()=>{it.cm=v;it.side=inp.dataset.d;processOne(it,gen)},500)};
+      inp.onblur=()=>setTimeout(()=>renderCard(it),600);inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()}});
     el.querySelector('[data-a=o]').onclick=e=>{it.orig=!it.orig;e.target.textContent=it.orig?'Resultado':'Original';renderCard(it)};
     el.querySelector('[data-a=d]').onclick=()=>downloadOne(it);
     const pb=el.querySelector('[data-a=p]');pb.hidden=!inPP;pb.onclick=()=>sendPP([it]);
@@ -440,7 +489,15 @@ function renderCard(it,state){
   for(const show of shows){const im=document.createElement('canvas');const k=Math.min(1,lim/Math.max(show.width,show.height));
     im.width=Math.max(1,Math.round(show.width*k));im.height=Math.max(1,Math.round(show.height*k));im.getContext('2d').drawImage(show,0,0,im.width,im.height);pv.appendChild(im)}
   const o=it.out,f=v=>(v/S.dpi*2.54).toFixed(1).replace('.',',');
-  sz.textContent=it.outs.length>1?it.outs.length+' piezas · '+f(Math.min(...it.outs.map(c=>c.width)))+' a '+f(Math.max(...it.outs.map(c=>c.width)))+' cm de ancho a '+S.dpi+' DPI':f(o.width)+' × '+f(o.height)+' cm · '+o.width+' × '+o.height+' px a '+S.dpi+' DPI';
+  const fc=v=>(v/S.dpi*2.54).toFixed(1).replace('.',',');
+  el.querySelectorAll('[data-d]').forEach(inp=>{if(document.activeElement!==inp)inp.value=fc((inp.dataset.d==='w'?o.width:o.height)-2*(it.pad||0))});
+  el.querySelector('[data-d=w]').parentElement.firstChild.textContent=it.outs.length>1?'Ancho c/u':'Ancho';
+  const og=el.querySelector('.orig');
+  if(it.pdf)og.textContent='PDF: se toma la medida de la página';
+  else if(it.fileDpi){const cmw=(it.fw/(it.srcDpi||1)*2.54).toFixed(1).replace('.',','),cmh=(it.fh/(it.srcDpi||1)*2.54).toFixed(1).replace('.',',');
+    og.textContent='Original: '+cmw+' × '+cmh+' cm a '+Math.round(it.fileDpi)+' DPI'+(it.fileDpi<150?' (baja resolución, no se usa como medida)':'');}
+  else og.textContent='El original no trae medida guardada';
+  sz.textContent=it.outs.length>1?it.outs.length+' piezas · '+f(Math.min(...it.outs.map(c=>c.width)))+' a '+f(Math.max(...it.outs.map(c=>c.width)))+' cm de ancho a '+S.dpi+' DPI':'Archivo: '+f(o.width)+' × '+f(o.height)+' cm'+(it.pad?' (con margen)':'')+' · '+o.width+' × '+o.height+' px a '+S.dpi+' DPI';
   const msgs=[];
   if(it.scale>(it.ai?2.2:1.6))msgs.push('Ampliado ×'+it.scale.toFixed(1).replace('.',',')+': la imagen es chica para esa medida, puede verse pixelada.');
   if(it.ai)msgs.unshift('Mejorada con IA ×'+it.ai+'.');if(it.aiNote)msgs.push(it.aiNote);
@@ -511,13 +568,13 @@ function tiffBlob(canvas){
   const px=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,N=w*h;
   const A=new Uint8Array(N);for(let p=0;p<N;p++)A[p]=px[p*4+3];
   const spots=S.spots.map(sp=>sp.t==='none'?null:sp.t==='full'?'full':sp.t==='sil'?A:morph(A,w,h,sp.px,sp.t==='spread'));
-  const ns=nc+4,row=w*ns,rps=Math.max(1,Math.floor(131072/row)),strips=[];
+  const inv=S.spInv!==false,ns=nc+4,row=w*ns,rps=Math.max(1,Math.floor(131072/row)),strips=[];
   for(let y0=0;y0<h;y0+=rps){const y1=Math.min(h,y0+rps),buf=new Uint8Array((y1-y0)*row);let o=0;
     for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const p=y*w+x,i=p*4,a=px[i+3]/255;
       const r=px[i]*a+255*(1-a),g=px[i+1]*a+255*(1-a),b=px[i+2]*a+255*(1-a);
       if(cmyk){const k=255-Math.max(r,g,b),d=255-k||1;buf[o++]=k>=255?0:Math.round((255-r-k)/d*255);buf[o++]=k>=255?0:Math.round((255-g-k)/d*255);buf[o++]=k>=255?0:Math.round((255-b-k)/d*255);buf[o++]=Math.round(k)}
       else{buf[o++]=Math.round(r);buf[o++]=Math.round(g);buf[o++]=Math.round(b)}
-      for(const sp of spots)buf[o++]=sp===null?0:sp==='full'?255:sp[p];}
+      for(const sp of spots){const v=sp===null?0:sp==='full'?255:sp[p];buf[o++]=inv?255-v:v}}
     strips.push(lzw(buf))}
   const res=psRes(['Spot 1','Spot 2','Spot 3','Spot 4'],dpi),sw='Preparador DTF UV\0';
   const tags=[[256,4,1,w],[257,4,1,h],[258,3,ns,null],[259,3,1,5],[262,3,1,cmyk?5:2],[273,4,strips.length,null],[277,3,1,ns],[278,4,1,rps],[279,4,strips.length,null],[282,5,1,null],[283,5,1,null],[284,3,1,1],[296,3,1,2],[305,2,sw.length,null]];
@@ -653,7 +710,7 @@ function nestUpdate(soft){clearTimeout(nT);nT=setTimeout(()=>{
   $('#nLen').textContent=n?cm(total)+' cm de largo':'—';
   $('#nInfo').textContent=n?n+(n===1?' diseño':' diseños')+' · '+P.sheets.length+(P.sheets.length===1?' archivo':' archivos')+' · '+Math.round(used/area*100)+'% de material aprovechado':(ps.length?'Poné al menos 1 en cantidad':'Cargá diseños en el paso 1');
   $('#nWarn').textContent=P.warn.join(' ');$('#nExp').disabled=!n;
-  drawRoll(P);
+  drawRoll(P);showPrices();
 },soft?120:0)}
 function drawRoll(P){
   const cv=$('#nCv'),box=cv.parentElement,avail=Math.max(200,box.clientWidth-24),sc=Math.min(avail/P.Wr,520/P.Wr*1.4);
@@ -677,6 +734,31 @@ window.addEventListener('resize',()=>{if(tab==='nest'&&lastPack)drawRoll(lastPac
 function renderSheet(sh){const c=document.createElement('canvas');c.width=sh.W;c.height=sh.H;const g=c.getContext('2d');
   for(const q of sh.placed){const p=q.r.p.c,dx=sh.M+q.x,dy=sh.M+q.y;g.save();if(q.rot){g.translate(dx+p.height,dy);g.rotate(Math.PI/2)}else g.translate(dx,dy);g.drawImage(p,0,0);g.restore()}
   return c}
+/* --- Precios y costos --- */
+const money=v=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Math.round(v||0));
+const getK=k=>k.split('.').reduce((o,x)=>o[x],S.pr);
+const setK=(k,v)=>{const p=k.split('.'),l=p.pop();p.reduce((o,x)=>o[x],S.pr)[l]=v};
+document.querySelectorAll('#pcfg [data-k]').forEach(el=>{el.value=getK(el.dataset.k);
+  el.oninput=el.onchange=()=>{const v=el.tagName==='SELECT'&&el.dataset.k==='over'?el.value:Math.max(0,parseFloat(el.value)||0);setK(el.dataset.k,v);save();showPrices();showManual()}});
+function priceFor(L,tier){const t=S.pr[tier];if(!(L>0)||!t.m&&!t.half&&!t.min)return 0;let p;
+  if(L<=30)p=t.min;else if(L<=50)p=t.half;else if(L<=100)p=t.m;
+  else p=S.pr.over==='half'?Math.ceil(L/50)/2*t.m:t.m*L/100;
+  const r=+S.pr.round||1;return Math.ceil(p/r)*r}
+function costFor(L){const m=L/100,P=S.pr,ins=m*((P.rolloM>0?P.rollo/P.rolloM:0)+P.tinta+P.otros),min=m*P.minM;return {ins,min,tot:ins+min*P.cMin}}
+function priceCards(L){const pub=priceFor(L,'pub'),gre=priceFor(L,'gre'),c=costFor(L);
+  const gan=(p)=>p?money(p-c.tot)+(p>0?' ('+Math.round((p-c.tot)/p*100)+'%)':''):'—';
+  return [['pub','Público',pub?money(pub):'—',c.tot&&pub?'Ganancia '+gan(pub):''],['gre','Gremio',gre?money(gre):'—',c.tot&&gre?'Ganancia '+gan(gre):''],
+    ['cost','Costo',c.tot?money(c.tot):'—',(c.min?Math.round(c.min)+' min de impresión · ':'')+(c.ins?'insumos '+money(c.ins):'')]];}
+function renderCards(box,L){box.innerHTML='';for(const [cls,t,v,sub] of priceCards(L)){const d=document.createElement('div');d.className='pc '+cls;
+  const sp=document.createElement('span');sp.textContent=t;const b=document.createElement('b');b.textContent=v;d.append(sp,b);
+  if(sub){const s2=document.createElement('span');s2.textContent=sub;d.append(s2)}box.appendChild(d)}}
+function showPrices(){const box=$('#nPrice'),P=lastPack;const L=P?P.sheets.reduce((a,x)=>a+x.H,0)/S.dpi*2.54:0;
+  const any=S.pr.pub.m||S.pr.pub.min||S.pr.gre.m||S.pr.gre.min||S.pr.rollo||S.pr.cMin;
+  box.hidden=!(L>0&&any);if(!box.hidden)renderCards(box,L);if(!any&&L>0)$('#pcfg').open=true}
+function showManual(){const L=parseFloat($('#manL').value);const o=$('#manOut');
+  if(!(L>0)){o.textContent='';return}const c=costFor(L);
+  o.textContent=L+' cm → Público '+(priceFor(L,'pub')?money(priceFor(L,'pub')):'—')+' · Gremio '+(priceFor(L,'gre')?money(priceFor(L,'gre')):'—')+' · Costo '+(c.tot?money(c.tot):'—')}
+$('#manL').oninput=showManual;
 $('#nExp').onclick=async()=>{
   const P=lastPack;if(!P||!P.sheets.length)return;const b=$('#nExp'),ext=S.fmt==='tif'?'tif':'png';b.disabled=true;
   try{const files=[];
