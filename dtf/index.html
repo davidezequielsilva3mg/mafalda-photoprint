@@ -60,8 +60,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .meta .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta .sz{font-variant-numeric:tabular-nums}
 .warn{color:#c2410c;font-size:13px}
-.dims{display:flex;gap:6px;align-items:flex-end}.dims label{margin:0;font-size:12px;flex:1}.dims input{min-height:40px;padding:6px}.dims span{padding-bottom:10px;color:var(--mut);font-size:13px}
+.dims{display:flex;gap:6px;align-items:flex-end}.dims label{margin:0;font-size:12px;flex:1}.dims input{min-height:40px;padding:6px;width:100%}.dims label{min-width:0}.dims span{padding-bottom:10px;color:var(--mut);font-size:13px}
 .orig{font-size:12px;color:var(--mut)}
+.fsel{min-height:40px;padding:0 8px;font:700 14px Archivo,sans-serif;border:2px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink);flex:0 0 auto;width:auto}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{min-height:40px;padding:0 12px;font-size:14px;flex:1}
 .acts input{flex:0 0 76px;min-height:40px}.acts .btn{flex:1 1 auto}
 .empty{color:var(--mut);padding:24px 0}
@@ -132,7 +133,8 @@ details{margin-top:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;c
 
   <h2>Salida para el RIP</h2>
   <label>Formato</label>
-  <select id="fmt"><option value="tif">TIFF con Spot 1–4</option><option value="png">PNG transparente</option></select>
+  <select id="fmt"><option value="tif">TIFF con Spot 1–4</option><option value="png">PNG transparente</option><option value="jpg">JPG (fondo blanco)</option></select>
+  <p class="hint" id="jpgHint" hidden>El JPG no tiene transparencia: el fondo sale blanco. Para el RIP usá TIFF o PNG.</p>
   <div id="tifOpts">
     <label>Color</label>
     <select id="cmode"><option value="rgb">RGB (el RIP convierte el color)</option><option value="cmyk">CMYK (conversión simple)</option></select>
@@ -242,7 +244,7 @@ function syncUI(){
   $('#modeHint').textContent={edge:'Borra el fondo que toca los bordes y respeta los blancos internos (ojos, letras, rellenos).',all:'Borra ese color en toda la imagen, también dentro de letras como la O o la A.',sticker:'Para mockups de stickers: borra el fondo, el troquel blanco y la sombra gris de afuera, y deja solo el dibujo.',none:'Para PNG que ya vienen transparentes: no borra nada, solo recorta, ajusta la medida y arma la salida.'}[S.mode];
   $('#tol').value=S.tol;$('#tolV').textContent=S.tol;$('#soft').value=S.soft;$('#softV').textContent=S.soft;
   $('#auto').checked=S.auto;$('#bgc').disabled=S.auto;$('#bgc').value=hex(S.bgc);$('#specks').checked=S.specks;
-  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#spInv').checked=S.spInv!==false;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=d]').forEach(b=>b.textContent=S.fmt==='tif'?'TIF':'PNG');$('#pvbg').value=S.pv;
+  $('#side').value=S.side;$('#cm').value=S.cm;$('#dpi').value=S.dpi;$('#pad').value=S.pad;$('#trim').checked=S.trim;$('#split').checked=S.split;$('#ai').value=S.ai;$('#fmt').value=S.fmt;$('#cmode').value=S.cmode;$('#spInv').checked=S.spInv!==false;$('#tifOpts').hidden=S.fmt!=='tif';renderSpots();document.querySelectorAll('[data-a=f]').forEach(x=>x.value=S.fmt);$('#jpgHint').hidden=S.fmt!=='jpg';if(typeof nestUI==='function'&&!$('#nestView').hidden)nestUI();$('#pvbg').value=S.pv;
 }
 syncUI();
 const changed=()=>{save();syncUI();clearTimeout(timer);timer=setTimeout(runAll,250)};
@@ -471,13 +473,16 @@ async function runAll(){const g=++gen;for(const it of items){if(g!==gen)return;a
 function renderCard(it,state){
   let el=document.getElementById('c'+it.id);
   if(!el){el=document.createElement('div');el.className='card';el.id='c'+it.id;
-    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="dims"><label>Ancho<input type="text" inputmode="decimal" data-d="w" aria-label="Ancho en cm"></label><span>×</span><label>Alto<input type="text" inputmode="decimal" data-d="h" aria-label="Alto en cm"></label><span>cm</span></div><div class="orig"></div><div class="warn"></div><div class="acts"><button class="btn ghost" data-a="o">Original</button><button class="btn" data-a="d">'+(S.fmt==='tif'?'TIF':'PNG')+'</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
+    el.innerHTML='<div class="pv '+S.pv+'"></div><div class="meta"><div class="nm"></div><div class="sz"></div><div class="dims"><label>Ancho<input type="text" inputmode="decimal" data-d="w" aria-label="Ancho en cm"></label><span>×</span><label>Alto<input type="text" inputmode="decimal" data-d="h" aria-label="Alto en cm"></label><span>cm</span></div><div class="orig"></div><div class="warn"></div><div class="acts"><button class="btn ghost" data-a="o">Original</button><select class="fsel" data-a="f" aria-label="Formato"><option value="tif">TIFF</option><option value="png">PNG</option><option value="jpg">JPG</option></select><button class="btn" data-a="d">Descargar</button><button class="btn ghost" data-a="p" hidden>→ PhotoPrint</button><button class="btn ghost" data-a="rl" aria-label="Girar a la izquierda" title="Girar 90° a la izquierda">↺ 90°</button><button class="btn ghost" data-a="rr" aria-label="Girar a la derecha" title="Girar 90° a la derecha">↻ 90°</button><button class="btn ghost" data-a="x" aria-label="Quitar">✕</button></div></div>';
     $('#grid').appendChild(el);
     el.querySelectorAll('[data-d]').forEach(inp=>{inp.oninput=()=>{const v=parseFloat(inp.value.replace(',','.'));clearTimeout(it._t);
       if(!(v>0))return;it._t=setTimeout(()=>{it.cm=v;it.side=inp.dataset.d;processOne(it,gen)},500)};
       inp.onblur=()=>setTimeout(()=>renderCard(it),600);inp.onkeydown=e=>{if(e.key==='Enter')inp.blur()}});
     el.querySelector('[data-a=o]').onclick=e=>{it.orig=!it.orig;e.target.textContent=it.orig?'Resultado':'Original';renderCard(it)};
     el.querySelector('[data-a=d]').onclick=()=>downloadOne(it);
+    el.querySelector('[data-a=rl]').onclick=()=>rotateItem(it,-1);
+    el.querySelector('[data-a=rr]').onclick=()=>rotateItem(it,1);
+    const fs=el.querySelector('[data-a=f]');fs.value=S.fmt;fs.onchange=()=>{S.fmt=fs.value;save();syncUI()};
     const pb=el.querySelector('[data-a=p]');pb.hidden=!inPP;pb.onclick=()=>sendPP([it]);
     el.querySelector('[data-a=x]').onclick=()=>{items.splice(items.indexOf(it),1);el.remove();refreshBar()};
   }
@@ -504,6 +509,12 @@ function renderCard(it,state){
   if(!it.bg&&S.auto&&!it.pdf)msgs.push('No encontré un fondo parejo: probá elegir el color a mano.');
   wn.textContent=msgs.join(' ');
 }
+function rotateItem(it,dir){if(!it.src||it.busy)return;
+  const s0=it.src,c=document.createElement('canvas');c.width=s0.height;c.height=s0.width;const g=c.getContext('2d');
+  g.translate(dir>0?c.width:0,dir>0?0:c.height);g.rotate(dir*Math.PI/2);g.drawImage(s0,0,0);
+  it.src=c;it.up={};[it.fw,it.fh]=[it.fh,it.fw];
+  if(it.cm&&it.side)it.side=it.side==='w'?'h':'w';
+  processOne(it,gen)}
 function refreshBar(){const n=items.filter(i=>i.out).length;$('#zip').disabled=!n;$('#toPP').hidden=!inPP;$('#toPP').disabled=!n;$('#clear').disabled=!items.length;$('#empty').hidden=!!items.length;$('#status').textContent=items.length?n+' de '+items.length+' listos':''}
 $('#clear').onclick=()=>{items.length=0;$('#grid').innerHTML='';refreshBar()};
 
@@ -608,9 +619,13 @@ async function pngBlob(c){
   const out=new Uint8Array(src.length+21);out.set(src.subarray(0,33));out.set(ch,33);out.set(src.subarray(33),54);
   return new Blob([out],{type:'image/png'});
 }
-const ext=()=>S.fmt==='tif'?'tif':'png';
+const ext=()=>S.fmt==='tif'?'tif':S.fmt==='jpg'?'jpg':'png';
 const outName=(n,e)=>n.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'')+'_DTF.'+(e||ext());
-const fileBlob=c=>S.fmt==='tif'?tiffBlob(c):pngBlob(c);
+const fileBlob=c=>S.fmt==='tif'?tiffBlob(c):S.fmt==='jpg'?jpgBlob(c):pngBlob(c);
+async function jpgBlob(c){const t=document.createElement('canvas');t.width=c.width;t.height=c.height;const g=t.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,t.width,t.height);g.drawImage(c,0,0);
+  const b=new Uint8Array(await (await new Promise(r=>t.toBlob(r,'image/jpeg',0.95))).arrayBuffer());
+  if(b[2]===0xFF&&b[3]===0xE0&&b[6]===0x4A&&b[7]===0x46){b[13]=1;b[14]=S.dpi>>8;b[15]=S.dpi&255;b[16]=S.dpi>>8;b[17]=S.dpi&255}
+  return new Blob([b],{type:'image/jpeg'})}
 async function saveFile(filename,data){
   if(!dl){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){toast('No se pudo descargar en esta vista.')}return}
   try{await dl.save({filename,data})}catch(e){if(e&&e.code!=='declined')toast(e.code==='host_unavailable'?'Desde esta app no se puede guardar: abrila en la compu.':'No se pudo guardar ('+(e&&e.code||'error')+').')}
@@ -633,7 +648,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.datase
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
   $('#prepView').hidden=tab!=='prep';$('#nestView').hidden=tab!=='nest';if(tab==='nest'){nestUI();nestUpdate()}});
 const nIds={nW:'nW',nL:'nL',nM:'nM',nGx:'nGx',nGy:'nGy'};
-function nestUI(){for(const k in nIds)$('#'+k).value=S[k];$('#nR').checked=S.nR;$('#nMode').value=S.nMode;$('#nExp').textContent=S.fmt==='tif'?'Exportar tira (TIF)':'Exportar tira (PNG)'}
+function nestUI(){for(const k in nIds)$('#'+k).value=S[k];$('#nR').checked=S.nR;$('#nMode').value=S.nMode;$('#nExp').textContent='Exportar tira ('+ext().toUpperCase()+')'}
 for(const k in nIds)$('#'+k).oninput=e=>{const v=parseFloat(e.target.value);if(v>=0){S[k]=v;save();nestUpdate(true)}};
 $('#nR').onchange=e=>{S.nR=e.target.checked;save();nestUpdate(true)};
 $('#nMode').onchange=e=>{S.nMode=e.target.value;save();nestUpdate(true)};
