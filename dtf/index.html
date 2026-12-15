@@ -398,7 +398,13 @@ function despeckle(d,w,h){
   for(let s=0;s<N;s++){if(seen[s]||d[s*4+3]<40)continue;let qh=0,qt=0;q[qt++]=s;seen[s]=1;
     while(qh<qt){const p=q[qh++],x=p%w;const nb=[x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w];
       for(const n of nb)if(n>=0&&n<N&&!seen[n]&&d[n*4+3]>=40){seen[n]=1;q[qt++]=n}}
-    if(qt<min)for(let k=0;k<qt;k++)d[q[k]*4+3]=0}
+    if(qt>=min)continue;
+    // solo se borra si está aislado: si hay otra parte del diseño cerca (letras, puntos de la i, tildes) se respeta
+    let x0=w,y0=h,x1=0,y1=0;for(let k=0;k<qt;k++){const p=q[k],x=p%w,y=(p-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    const R=Math.max(10,Math.round(Math.min(w,h)*0.02));let near=false;
+    const own=new Set();for(let k=0;k<qt;k++)own.add(q[k]);
+    for(let y=Math.max(0,y0-R);y<=Math.min(h-1,y1+R)&&!near;y++)for(let x=Math.max(0,x0-R);x<=Math.min(w-1,x1+R);x++){const p=y*w+x;if(d[p*4+3]>=16&&!own.has(p)){near=true;break}}
+    if(!near)for(let k=0;k<qt;k++)d[q[k]*4+3]=0}
 }
 function bbox(d,w,h){let x0=w,y0=h,x1=-1,y1=-1;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
@@ -454,7 +460,7 @@ function pipeline(it,src){
   const id=ctx.getImageData(0,0,w,h),d=id.data;
   const bg=S.mode==='none'?null:S.mode==='sticker'?[255,255,255]:S.auto?bgFromBorder(d,w,h):S.bgc;it.bg=bg||(S.mode==='none'?[0,0,0]:null);
   if(bg)removeBg(d,w,h,bg);
-  if(S.specks)despeckle(d,w,h);
+  if(S.specks&&S.mode!=='none')despeckle(d,w,h);
   let srcs;
   if(S.split)srcs=splitPieces(d,w,h).map(c=>({c,r:{x:0,y:0,w:c.width,h:c.height}}));
   else{const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(id,0,0);
